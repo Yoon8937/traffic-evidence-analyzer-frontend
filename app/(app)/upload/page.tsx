@@ -65,6 +65,7 @@ export default function UploadPage() {
       const uploaded = await uploadVideo(file)
       setResult(uploaded)
       toast.success('업로드가 완료되었습니다.')
+      router.push('/history')
     } catch (error) {
       toast.error(toUploadErrorMessage(error))
     } finally {

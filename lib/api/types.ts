@@ -42,3 +42,81 @@ export interface VideoUploadResponse {
   frameRate: number | null
   createdAt: string
 }
+
+export type AnalysisJobStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
+
+/** List filter. IN_PROGRESS is PENDING + PROCESSING on the server. */
+export type AnalysisJobStatusFilter = AnalysisJobStatus | 'IN_PROGRESS'
+
+export interface AnalysisJobSummaryResponse {
+  totalCount: number
+  completedCount: number
+  inProgressCount: number
+  pendingCount: number
+  processingCount: number
+  failedCount: number
+}
+
+export interface AnalysisJobListItem {
+  jobId: string
+  videoId: string
+  originalFilename: string
+  uploadedAt: string
+  durationSeconds: number | null
+  status: AnalysisJobStatus
+  errorCode: string | null
+  errorMessage: string | null
+  isValid: boolean | null
+  violationDetected: boolean | null
+}
+
+export interface AnalysisJobPageResponse {
+  content: AnalysisJobListItem[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  first: boolean
+  last: boolean
+}
+
+export interface AnalysisJobResultPayload {
+  isValid: boolean | null
+  violationDetected: boolean | null
+  resultS3Key: string | null
+  summary: unknown
+  resultData: unknown
+}
+
+/** Fields stored in analysis_results.summary. Absent keys stay null. */
+export interface AnalysisResultSummary {
+  frames: number | null
+  trackCount: number | null
+  crossedCount: number | null
+  violationCount: number | null
+  fps: number | null
+  processingMs: number | null
+}
+
+/** Fields stored on each result_data.events item. */
+export interface AnalysisResultEvent {
+  eventType: string | null
+  frame: number | null
+  trackId: number | null
+  evidenceS3Key: string | null
+}
+
+export interface AnalysisJobDetailResponse {
+  jobId: string
+  videoId: string
+  originalFilename: string
+  uploadedAt: string
+  durationSeconds: number | null
+  status: AnalysisJobStatus
+  acceptedAt: string | null
+  startedAt: string | null
+  finishedAt: string | null
+  errorCode: string | null
+  errorMessage: string | null
+  result: AnalysisJobResultPayload | null
+}

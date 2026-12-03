@@ -56,17 +56,42 @@ function persist(session: AuthSession | null) {
   }
 }
 
+function decodeJwtPayload(accessToken: string): Record<string, unknown> | null {
+  if (typeof window === 'undefined') return null
+  const parts = accessToken.split('.')
+  if (parts.length !== 3 || parts.some((part) => part.length === 0)) return null
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const binary = window.atob(padded)
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as unknown
+    if (!payload || typeof payload !== 'object') return null
+    return payload as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+/** Spring access token: three-part JWT with subject and an unexpired exp. Signature is verified by the API. */
+export function isValidAccessToken(accessToken: string | null | undefined): boolean {
+  if (!accessToken) return false
+  const payload = decodeJwtPayload(accessToken)
+  if (!payload) return false
+  if (typeof payload.sub !== 'string' || payload.sub.length === 0) return false
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return false
+  return payload.exp * 1000 > Date.now()
+}
+
 function readStoredSession(): AuthSession | null {
   if (typeof window === 'undefined') return null
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<AuthSession>
-    if (!parsed.accessToken || typeof parsed.accessToken !== 'string') {
-      return null
-    }
+    if (!isValidAccessToken(parsed.accessToken)) return null
     return {
-      accessToken: parsed.accessToken,
+      accessToken: parsed.accessToken as string,
       tokenType: parsed.tokenType || 'Bearer',
     }
   } catch {
@@ -77,10 +102,16 @@ function readStoredSession(): AuthSession | null {
 export function hydrateAuthSession() {
   if (didHydrate) return
   didHydrate = true
-  setState({ session: readStoredSession(), hydrated: true })
+  const session = readStoredSession()
+  if (!session) persist(null)
+  setState({ session, hydrated: true })
 }
 
 export function saveAuthSession(accessToken: string, tokenType: string) {
+  if (!isValidAccessToken(accessToken)) {
+    clearAuthSession()
+    return
+  }
   const session: AuthSession = {
     accessToken,
     tokenType: tokenType || 'Bearer',
@@ -106,25 +137,13 @@ export function getAuthorizationHeader(): string | null {
 }
 
 export function getJwtUser(accessToken: string | null | undefined): JwtUser | null {
-  if (!accessToken) return null
-  const parts = accessToken.split('.')
-  if (parts.length < 2) return null
-  try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
-    const payload = JSON.parse(window.atob(padded)) as {
-      sub?: string
-      username?: string
-      email?: string
-    }
-    if (!payload.sub) return null
-    return {
-      id: payload.sub,
-      username: payload.username ?? '',
-      email: payload.email ?? '',
-    }
-  } catch {
-    return null
+  if (!accessToken || !isValidAccessToken(accessToken)) return null
+  const payload = decodeJwtPayload(accessToken)
+  if (!payload || typeof payload.sub !== 'string') return null
+  return {
+    id: payload.sub,
+    username: typeof payload.username === 'string' ? payload.username : '',
+    email: typeof payload.email === 'string' ? payload.email : '',
   }
 }
 
