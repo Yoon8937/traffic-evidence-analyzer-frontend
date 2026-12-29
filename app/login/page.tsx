@@ -15,8 +15,8 @@ import { Label } from '@/components/ui/label'
 export default function LoginPage() {
   const router = useRouter()
   const { session, hydrated } = useAuthSession()
-  const [email, setEmail] = useState('demo@traffic.io')
-  const [password, setPassword] = useState('demo1234')
+  const [email, setEmail] = useState('test1@gmail.com')
+  const [password, setPassword] = useState('12345678')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function LoginPage() {
               <TrafficCone className="size-5" />
             </div>
             <div className="leading-tight">
-              <p className="text-base font-semibold">SignalWatch</p>
+              <p className="text-base font-semibold">Traffic Evidence Analyzer</p>
               <p className="text-xs text-muted-foreground">신호위반 영상 분석</p>
             </div>
           </div>
@@ -97,7 +97,7 @@ export default function LoginPage() {
 
           <div className="mt-4 rounded-lg border border-dashed border-border bg-muted/40 p-3 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">데모 계정</span> ·
-            demo@traffic.io / demo1234
+            test1@gmail.com / 12345678
           </div>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">

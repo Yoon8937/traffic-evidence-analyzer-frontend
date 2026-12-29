@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="leading-tight">
           <p className="text-sm font-semibold text-sidebar-foreground">
-            SignalWatch
+            Traffic Evidence Analyzer
           </p>
           <p className="text-[11px] text-muted-foreground">신호위반 분석</p>
         </div>
@@ -108,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
       <div className="border-t border-sidebar-border p-3">
         <p className="px-3 text-[11px] text-muted-foreground">
-          DevOps 포트폴리오 데모 · v1.0
+          Traffic Evidence Analyzer
         </p>
       </div>
     </div>

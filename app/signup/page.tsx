@@ -57,7 +57,7 @@ export default function SignupPage() {
               <TrafficCone className="size-5" />
             </div>
             <div className="leading-tight">
-              <p className="text-base font-semibold">SignalWatch</p>
+              <p className="text-base font-semibold">Traffic Evidence Analyzer</p>
               <p className="text-xs text-muted-foreground">신호위반 영상 분석</p>
             </div>
           </div>
