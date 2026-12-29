@@ -42,6 +42,7 @@ export function listAnalysisJobs(
   return apiFetch<AnalysisJobPageResponse>(path, {
     method: 'GET',
     auth: true,
+    cache: 'no-store',
     signal,
   })
 }

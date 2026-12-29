@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Loader2, RotateCw, Search, Upload, Video } from 'lucide-react'
 import { listAnalysisJobs } from '@/lib/api/analysis-jobs'
 import { ApiError } from '@/lib/api/client'
@@ -37,8 +38,10 @@ const FILTERS: { value: Filter; label: string }[] = [
 ]
 
 const PAGE_SIZE = 20
+const POLL_INTERVAL_MS = 4000
 
 export default function HistoryPage() {
+  const router = useRouter()
   const [filter, setFilter] = useState<Filter>('ALL')
   const [query, setQuery] = useState('')
   const [filename, setFilename] = useState('')
@@ -63,34 +66,67 @@ export default function HistoryPage() {
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    setLoading(true)
-    setError(null)
+    let inFlight = false
+    let sawActiveJobs = false
+    let timer: number | undefined
 
-    listAnalysisJobs(
-      {
-        page,
-        size: PAGE_SIZE,
-        status: toStatusParam(filter),
-        filename,
-      },
-      controller.signal,
-    )
-      .then((pageResult) => {
+    function clearTimer() {
+      if (timer == null) return
+      window.clearTimeout(timer)
+      timer = undefined
+    }
+
+    function schedule() {
+      clearTimer()
+      timer = window.setTimeout(() => {
+        timer = undefined
+        void load({ silent: true })
+      }, POLL_INTERVAL_MS)
+    }
+
+    async function load(options: { silent: boolean }) {
+      if (!active || inFlight) return
+      inFlight = true
+      if (!options.silent) {
+        setLoading(true)
+        setError(null)
+      }
+
+      try {
+        const pageResult = await listAnalysisJobs(
+          {
+            page,
+            size: PAGE_SIZE,
+            status: toStatusParam(filter),
+            filename,
+          },
+          controller.signal,
+        )
         if (!active) return
         setResult(pageResult)
-      })
-      .catch((cause) => {
+        sawActiveJobs = hasActiveAnalysisJob(pageResult.content)
+        if (sawActiveJobs) schedule()
+        else clearTimer()
+      } catch (cause) {
         if (!active || controller.signal.aborted) return
+        if (options.silent) {
+          if (sawActiveJobs) schedule()
+          return
+        }
         setResult(null)
         setError(toHistoryErrorMessage(cause))
-      })
-      .finally(() => {
-        if (!active) return
-        setLoading(false)
-      })
+        clearTimer()
+      } finally {
+        inFlight = false
+        if (active && !options.silent) setLoading(false)
+      }
+    }
+
+    void load({ silent: false })
 
     return () => {
       active = false
+      clearTimer()
       controller.abort()
     }
   }, [filter, filename, page, requestId])
@@ -184,23 +220,29 @@ export default function HistoryPage() {
                   const uploadedAt = Date.parse(item.uploadedAt)
                   const href = `/analysis/${item.jobId}`
                   return (
-                    <TableRow key={item.jobId} className="relative cursor-pointer">
+                    <TableRow
+                      key={item.jobId}
+                      className="cursor-pointer"
+                      onClick={() => router.push(href)}
+                    >
                       <TableCell>
                         <Link
                           href={href}
                           aria-label={`${item.originalFilename} 분석 상세`}
-                          className="absolute inset-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        />
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                            <Video className="size-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="max-w-[180px] truncate text-sm font-medium">
-                              {item.originalFilename}
-                            </p>
-                          </div>
-                        </div>
+                          className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <span className="flex items-center gap-3">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                              <Video className="size-4" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block max-w-[180px] truncate text-sm font-medium">
+                                {item.originalFilename}
+                              </span>
+                            </span>
+                          </span>
+                        </Link>
                       </TableCell>
                       <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
                         {item.durationSeconds == null
@@ -255,6 +297,12 @@ export default function HistoryPage() {
         </div>
       )}
     </div>
+  )
+}
+
+function hasActiveAnalysisJob(items: AnalysisJobListItem[]): boolean {
+  return items.some(
+    (item) => item.status === 'PENDING' || item.status === 'PROCESSING',
   )
 }
 
